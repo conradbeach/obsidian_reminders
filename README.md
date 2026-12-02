@@ -115,6 +115,10 @@ listed under the token user's Done. Responds `204 No Content`, or
   showed it (it posts back to the delivery's receipt URL). A notification that
   never appeared shows where it was lost: accepted but never received points
   at the push service or the device, received but never shown at the device.
+- A reminder's notification has a Done button, where the device supports one
+  (Android, not iOS). Like a receipt, it's authorized by the delivery's receipt
+  token, and it marks the reminder done as the device's user. A repeating
+  reminder that already moved on isn't moved again by a second tap.
 - Marking a reminder done in the app records a `Reminder::Completion` for the
   user, with the reminder's text and note, since the reminder itself is deleted
   once its line is checked off. The Done list shows the last 30 days of them;

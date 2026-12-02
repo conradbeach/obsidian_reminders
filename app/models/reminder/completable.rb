@@ -15,7 +15,7 @@ module Reminder::Completable
   # that waits on the sync and on the undo period.
   def complete(by:)
     transaction do
-      completions.create!(user: by, text:, note_path:, heading:)
+      completions.create!(user: by, text:, note_path:, heading:, block_id:)
       move_on_or_finish(undoable_until: UNDO_PERIOD.from_now, undo_remind_at: remind_at, undo_notified_at: notified_at)
     end
   end

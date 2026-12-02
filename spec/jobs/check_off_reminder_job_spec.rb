@@ -14,7 +14,7 @@ RSpec.describe CheckOffReminderJob do
   it "checks off the reminder's line in its note" do
     File.write("#{Rails.configuration.x.vault_path}/Errands.md", "- [ ] Call the dentist (@friday)\n")
     reminder = create(:reminder, note_path: "Errands.md", line: "- [ ] Call the dentist (@friday)")
-    reminder.complete
+    reminder.complete(by: create(:user))
 
     described_class.perform_now(reminder)
 
@@ -25,7 +25,7 @@ RSpec.describe CheckOffReminderJob do
     it "leaves the note alone" do
       File.write("#{Rails.configuration.x.vault_path}/Errands.md", "- [ ] Call the dentist (@friday)\n")
       reminder = create(:reminder, note_path: "Errands.md", line: "- [ ] Call the dentist (@friday)")
-      reminder.complete
+      reminder.complete(by: create(:user))
       reminder.undo_completion
 
       described_class.perform_now(reminder)

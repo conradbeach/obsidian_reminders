@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_31_163450) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_011535) do
   create_table "push_deliveries", force: :cascade do |t|
     t.integer "push_subscription_id", null: false
     t.string "title", null: false
@@ -33,6 +33,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_163450) do
     t.datetime "updated_at", null: false
     t.index ["endpoint"], name: "index_push_subscriptions_on_endpoint", unique: true
     t.index ["user_id"], name: "index_push_subscriptions_on_user_id"
+  end
+
+  create_table "reminder_completions", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "reminder_id", null: false
+    t.string "text", null: false
+    t.string "note_path", null: false
+    t.string "heading"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reminder_id"], name: "index_reminder_completions_on_reminder_id"
+    t.index ["user_id", "created_at"], name: "index_reminder_completions_on_user_id_and_created_at"
   end
 
   create_table "reminders", force: :cascade do |t|
@@ -72,16 +84,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_163450) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.json "note_folders", default: [], null: false
-    t.boolean "show_today_only", default: false, null: false
     t.integer "overdue_after_hours", default: 24, null: false
     t.string "reminders_note"
     t.string "api_token"
     t.json "ignored_folders", default: [], null: false
+    t.string "reminder_filter", default: "all", null: false
     t.index ["api_token"], name: "index_users_on_api_token", unique: true
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
   add_foreign_key "push_deliveries", "push_subscriptions"
   add_foreign_key "push_subscriptions", "users"
+  add_foreign_key "reminder_completions", "users"
   add_foreign_key "sessions", "users"
 end

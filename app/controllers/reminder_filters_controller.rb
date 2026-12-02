@@ -1,6 +1,6 @@
 class ReminderFiltersController < ApplicationController
   def update
-    Current.user.update!(show_today_only: params.expect(:show_today_only))
+    Current.user.update!(reminder_filter: params.expect(:reminder_filter))
     redirect_to root_path
   end
 end

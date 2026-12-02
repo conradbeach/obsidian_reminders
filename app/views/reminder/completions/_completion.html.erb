@@ -1,0 +1,17 @@
+<li class="flex items-start gap-3 py-3">
+  <span class="mt-0.5 size-6 shrink-0 rounded-full bg-violet-600 text-white">
+    <svg class="size-full" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+      stroke-linejoin="round" role="img" aria-label="Done"><path d="M5.5 10.5l3 3 6-7"/></svg>
+  </span>
+  <div class="min-w-0 flex-1">
+    <p class="font-medium"><%= completion.text %></p>
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      <%= completion.created_at.strftime("%-l:%M %p") %> ·
+      in <%= link_to completion.obsidian_url, class: "inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-violet-700 dark:text-violet-300" do %>
+        <%= completion.note_name %>
+        <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg>
+      <% end %>
+    </p>
+  </div>
+</li>

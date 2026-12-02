@@ -16,3 +16,6 @@ production:
   check_reminders:
     class: CheckRemindersJob
     schedule: every minute
+  delete_old_completions:
+    command: "Reminder::Completion.delete_old"
+    schedule: every day at 3am

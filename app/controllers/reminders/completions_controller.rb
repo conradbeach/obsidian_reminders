@@ -2,7 +2,7 @@ class Reminders::CompletionsController < ApplicationController
   allow_token_authentication only: :create
 
   def create
-    Current.user.reminders.find(params.expect(:reminder_id)).complete
+    Current.user.reminders.find(params.expect(:reminder_id)).complete(by: Current.user)
 
     respond_to do |format|
       format.html { redirect_to root_path }

@@ -41,7 +41,7 @@ RSpec.describe "Reminder completions" do
     it "puts back a reminder marked done moments ago" do
       sign_in create(:user, note_folders: ["Tabitha"])
       reminder = create(:reminder, note_path: "Tabitha/Errands.md")
-      reminder.complete
+      reminder.complete(by: create(:user))
 
       delete reminder_completion_path(reminder)
 
@@ -53,7 +53,7 @@ RSpec.describe "Reminder completions" do
       freeze_time
       sign_in create(:user, note_folders: ["Tabitha"])
       reminder = create(:reminder, note_path: "Tabitha/Errands.md")
-      reminder.complete
+      reminder.complete(by: create(:user))
       travel 10.seconds
 
       delete reminder_completion_path(reminder)
@@ -65,7 +65,7 @@ RSpec.describe "Reminder completions" do
     it "doesn't undo another user's reminder" do
       sign_in create(:user, note_folders: ["Tabitha"])
       reminder = create(:reminder, note_path: "Conrad/Errands.md")
-      reminder.complete
+      reminder.complete(by: create(:user))
 
       delete reminder_completion_path(reminder)
 

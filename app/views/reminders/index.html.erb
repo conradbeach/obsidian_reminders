@@ -45,10 +45,10 @@
 
   <div class="mb-4" data-controller="new-reminder search">
     <div class="flex items-center gap-3">
-      <nav id="reminder-filter" class="grid flex-1 grid-cols-2 rounded-lg bg-violet-100 dark:bg-violet-950/60 p-1 text-center text-sm font-medium">
-        <% [["Today", true], ["All", false]].each do |label, today_only| %>
-          <% current = Current.user.show_today_only? == today_only %>
-          <%= button_to label, reminder_filter_path, method: :patch, params: { show_today_only: today_only },
+      <nav id="reminder-filter" class="grid flex-1 grid-cols-3 rounded-lg bg-violet-100 dark:bg-violet-950/60 p-1 text-center text-sm font-medium">
+        <% User.reminder_filters.each_key do |filter| %>
+          <% current = Current.user.reminder_filter == filter %>
+          <%= button_to filter.capitalize, reminder_filter_path, method: :patch, params: { reminder_filter: filter },
                 aria: { pressed: current },
                 class: ["w-full rounded-md py-1.5 cursor-pointer",
                         current ? "bg-white text-violet-800 shadow-sm dark:bg-gray-800 dark:text-violet-200" : "text-violet-700 dark:text-violet-300"] %>
@@ -102,7 +102,20 @@
   </div>
 
   <div id="upcoming-reminders" class="space-y-4">
-    <% if @current_by_day.any? %>
+    <% if showing_done? %>
+      <% if @completions_by_day.any? %>
+        <% @completions_by_day.each do |date, completions| %>
+          <section class="rounded-xl bg-white dark:bg-gray-900 p-4 shadow-sm">
+            <h2 class="font-semibold text-violet-800 dark:text-violet-200"><%= reminder_day_heading(date) %></h2>
+            <ul class="divide-y divide-gray-100 dark:divide-gray-800"><%= render completions %></ul>
+          </section>
+        <% end %>
+      <% else %>
+        <p class="rounded-xl bg-white dark:bg-gray-900 p-4 text-gray-500 dark:text-gray-400 shadow-sm">
+          Nothing marked done in the last <%= Reminder::Completion::KEPT_FOR.in_days.to_i %> days.
+        </p>
+      <% end %>
+    <% elsif @current_by_day.any? %>
       <% @current_by_day.each do |date, reminders| %>
         <section class="rounded-xl bg-white dark:bg-gray-900 p-4 shadow-sm">
           <h2 class="font-semibold text-violet-800 dark:text-violet-200"><%= reminder_day_heading(date) %></h2>
@@ -116,7 +129,7 @@
             No reminders match “<%= @query %>”.
           </p>
         <% end %>
-      <% elsif !Current.user.show_today_only? %>
+      <% elsif Current.user.showing_all? %>
         <p class="rounded-xl bg-white dark:bg-gray-900 p-4 text-gray-500 dark:text-gray-400 shadow-sm">
           Nothing coming up. Add a reminder to any of your notes, like <code>Call the dentist (@tomorrow 9am)</code>.
         </p>

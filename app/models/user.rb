@@ -4,6 +4,10 @@ class User < ApplicationRecord
   has_secure_token :api_token
   has_many :sessions, dependent: :destroy
   has_many :push_subscriptions, dependent: :destroy
+  has_many :completions, class_name: "Reminder::Completion", dependent: :destroy
+
+  # Which reminders the list shows: today's, all of them, or the ones marked done lately.
+  enum :reminder_filter, ["today", "all", "done"].index_by(&:itself), prefix: :showing
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   # Folder paths from the vault's root: "Conrad", "Family/Errands". Ignored folders are inside the user's folders,

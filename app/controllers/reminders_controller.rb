@@ -44,11 +44,22 @@ class RemindersController < ApplicationController
     # Open until they're checked off or deleted, however old.
     @overdue = reminders.scheduled_before(Current.user.overdue_since)
     @unscheduled = reminders.unscheduled
+    @completions_by_day = completions_by_day
   end
+
+  def completions_by_day
+    Current.user.completions.recent.group_by { it.created_at.to_date } if showing_done?
+  end
+
+  # A search looks through reminders still to do, even when the user shows what's done.
+  def showing_done?
+    Current.user.showing_done? && !@query
+  end
+  helper_method :showing_done?
 
   # Those not yet overdue. A search looks through all of them, even when the user shows only today.
   def current(reminders)
     current = reminders.scheduled_since(Current.user.overdue_since)
-    Current.user.show_today_only? && !@query ? current.through_today : current
+    Current.user.showing_today? && !@query ? current.through_today : current
   end
 end

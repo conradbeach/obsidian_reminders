@@ -233,6 +233,21 @@ RSpec.describe Reminder do
       end
     end
 
+    context "when a reminder marked done is deleted from the vault" do
+      it "keeps it in the list of what the user has done" do
+        user = create(:user)
+        reminder = create(:reminder, **dentist)
+        reminder.complete(by: user)
+
+        described_class.sync(vault_with)
+        travel 5.minutes
+        described_class.sync(vault_with)
+
+        expect(described_class).to_not exist(reminder.id)
+        expect(user.completions.sole.text).to eq("Call the dentist")
+      end
+    end
+
     context "when a missing reminder comes back within five minutes" do
       it "keeps its original time and sent state" do
         reminder = create(:reminder, **dentist, remind_at: 2.hours.ago, notified_at: 1.hour.ago)
@@ -309,8 +324,21 @@ RSpec.describe Reminder do
       user = create(:user, note_folders: ["Tabitha"])
       reminder = create(:reminder, note_path: "Tabitha/Errands.md")
 
-      expect { reminder.complete }.to have_enqueued_job(CheckOffReminderJob).with(reminder).at(10.seconds.from_now)
+      expect do
+        reminder.complete(by: user)
+      end.to have_enqueued_job(CheckOffReminderJob).with(reminder).at(10.seconds.from_now)
       expect(user.reminders).to be_empty
+    end
+
+    it "records that the user did it, with where it was" do
+      user = create(:user)
+      reminder = create(:reminder, note_path: "Tabitha/Errands.md", heading: "This week",
+        line: "- [ ] Call the dentist (@tomorrow 9am) ^K3P9")
+
+      reminder.complete(by: user)
+
+      expect(user.completions.sole).to have_attributes(text: "Call the dentist", note_path: "Tabitha/Errands.md",
+        heading: "This week", created_at: now)
     end
 
     context "when the reminder repeats" do
@@ -319,10 +347,22 @@ RSpec.describe Reminder do
           line: "Run (@every monday and thursday at 7pm)",
           remind_at: Time.zone.parse("2026-10-19 19:00"), notified_at: Time.zone.parse("2026-10-19 19:00"))
 
-        expect { reminder.complete }.to_not have_enqueued_job(CheckOffReminderJob)
+        expect { reminder.complete(by: create(:user)) }.to_not have_enqueued_job(CheckOffReminderJob)
         expect(reminder.reload).to have_attributes(
           remind_at: Time.zone.parse("2026-10-22 19:00"), notified_at: nil, completed_at: nil,
         )
+      end
+
+      it "records each occurrence the user did" do
+        user = create(:user)
+        reminder = create(:reminder, directive: "every day at 7pm", line: "Run (@every day at 7pm)",
+          remind_at: Time.zone.parse("2026-10-19 19:00"))
+
+        reminder.complete(by: user)
+        travel 1.day
+        reminder.complete(by: user)
+
+        expect(user.completions.map(&:created_at)).to eq([now, now + 1.day])
       end
 
       it "keeps a monthly repeat that started on the 31st on the 31st when the month has one" do
@@ -332,7 +372,7 @@ RSpec.describe Reminder do
 
         5.times do
           times << reminder.remind_at
-          travel_to(reminder.remind_at) { reminder.complete }
+          travel_to(reminder.remind_at) { reminder.complete(by: create(:user)) }
         end
 
         expect(times).to eq(["2026-10-31", "2026-11-30", "2026-12-31", "2027-01-31", "2027-02-28"]
@@ -346,7 +386,7 @@ RSpec.describe Reminder do
       times = []
       until reminder.completed_at
         times << reminder.remind_at
-        travel_to(reminder.remind_at) { reminder.complete }
+        travel_to(reminder.remind_at) { reminder.complete(by: create(:user)) }
       end
       times
     end
@@ -391,7 +431,7 @@ RSpec.describe Reminder do
         reminder = scheduled_reminder("every day until friday")
         reminder.update!(remind_at: Time.zone.parse("2026-10-22 09:00"))
 
-        travel_to(Time.zone.parse("2026-10-24 10:00")) { reminder.complete }
+        travel_to(Time.zone.parse("2026-10-24 10:00")) { reminder.complete(by: create(:user)) }
 
         expect(reminder.reload.completed_at).to be_present
       end
@@ -413,13 +453,14 @@ RSpec.describe Reminder do
       it "puts it back" do
         user = create(:user, note_folders: ["Tabitha"])
         reminder = create(:reminder, note_path: "Tabitha/Errands.md", remind_at: 1.hour.ago, notified_at: 1.hour.ago)
-        reminder.complete
+        reminder.complete(by: user)
 
         travel 9.seconds
         expect(reminder.undo_completion).to be(true)
 
         expect(user.reminders).to eq([reminder])
         expect(reminder.reload).to have_attributes(completed_at: nil, notified_at: 1.hour.ago - 9.seconds)
+        expect(user.completions).to be_empty
       end
     end
 
@@ -428,7 +469,7 @@ RSpec.describe Reminder do
         reminder = create(:reminder, directive: "every monday and thursday at 7pm",
           line: "Run (@every monday and thursday at 7pm)",
           remind_at: Time.zone.parse("2026-10-19 19:00"), notified_at: Time.zone.parse("2026-10-19 19:00"))
-        reminder.complete
+        reminder.complete(by: create(:user))
 
         reminder.undo_completion
 
@@ -436,13 +477,26 @@ RSpec.describe Reminder do
           remind_at: Time.zone.parse("2026-10-19 19:00"), notified_at: Time.zone.parse("2026-10-19 19:00"),
         )
       end
+
+      it "takes only the undone occurrence off the list of what the user has done" do
+        user = create(:user)
+        reminder = create(:reminder, directive: "every day at 7pm", line: "Run (@every day at 7pm)",
+          remind_at: Time.zone.parse("2026-10-19 19:00"))
+        reminder.complete(by: user)
+        travel 1.day
+        reminder.complete(by: user)
+
+        reminder.undo_completion
+
+        expect(user.completions.map(&:created_at)).to eq([now])
+      end
     end
 
     context "when the undo period is over" do
       it "leaves the reminder done" do
         freeze_time
         reminder = create(:reminder)
-        reminder.complete
+        reminder.complete(by: create(:user))
 
         travel 10.seconds
         expect(reminder.undo_completion).to be(false)

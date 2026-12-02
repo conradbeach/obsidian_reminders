@@ -40,7 +40,7 @@ RSpec.describe "Reminders" do
     context "when the user shows only today" do
       it "lists only today's reminders and earlier ones not yet overdue" do
         travel_to Time.zone.parse("2026-10-19 18:00")
-        sign_in create(:user, note_folders: ["Tabitha"], show_today_only: true)
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "today")
         create(:reminder, line: "Water the plants (@8pm)", remind_at: Time.zone.parse("2026-10-19 20:00"))
         create(:reminder, line: "Weed the garden (@yesterday 8pm)", remind_at: Time.zone.parse("2026-10-18 20:00"))
         create(:reminder, line: "Call the dentist (@tomorrow 9am)", remind_at: Time.zone.parse("2026-10-20 09:00"))
@@ -55,7 +55,7 @@ RSpec.describe "Reminders" do
 
     context "when nothing is left today" do
       it "shows that the day is done, without the hint about adding reminders" do
-        sign_in create(:user, note_folders: ["Tabitha"], show_today_only: true)
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "today")
 
         get root_path
 
@@ -66,7 +66,7 @@ RSpec.describe "Reminders" do
 
     context "when nothing is left today but something is overdue" do
       it "says nothing else is due today rather than that the day is done" do
-        sign_in create(:user, note_folders: ["Tabitha"], show_today_only: true)
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "today")
         create(:reminder, line: "Pay rent (@Oct 1)", remind_at: 3.days.ago)
 
         get root_path
@@ -78,7 +78,7 @@ RSpec.describe "Reminders" do
 
     context "when the user shows all reminders and has none" do
       it "shows the hint about adding reminders" do
-        sign_in create(:user, note_folders: ["Tabitha"], show_today_only: false)
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "all")
 
         get root_path
 
@@ -112,9 +112,58 @@ RSpec.describe "Reminders" do
       expect(response.parsed_body.css("#unscheduled-reminders").text).to include("Couldn't understand “whenever”")
     end
 
+    context "when the user shows what's done" do
+      it "lists what they marked done grouped by day, most recent first" do
+        travel_to Time.zone.parse("2026-10-19 18:00")
+        user = sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "done")
+        create(:reminder_completion, user:, text: "Renew passport", created_at: Time.zone.parse("2026-10-01 10:00"))
+        create(:reminder_completion, user:, text: "Call the dentist", created_at: Time.zone.parse("2026-10-19 14:30"))
+        create(:reminder_completion, user:, text: "Pay rent", created_at: Time.zone.parse("2026-10-16 09:00"))
+        create(:reminder_completion, user:, text: "Weed the garden", created_at: Time.zone.parse("2026-10-18 20:00"))
+
+        get root_path
+
+        done = response.parsed_body.css("#upcoming-reminders h2, #upcoming-reminders li p.font-medium").map(&:text)
+        expect(done).to eq(["Today", "Call the dentist", "Yesterday", "Weed the garden", "Fri, Oct 16", "Pay rent",
+                            "Thu, Oct 1", "Renew passport"])
+      end
+
+      it "shows when each was done, leaving out other users' and those more than 30 days ago" do
+        travel_to Time.zone.parse("2026-10-19 18:00")
+        user = sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "done")
+        create(:reminder_completion, user:, text: "Call the dentist", created_at: Time.zone.parse("2026-10-19 14:30"))
+        create(:reminder_completion, user:, text: "Mow the lawn", created_at: Time.zone.parse("2026-09-19 17:59"))
+        create(:reminder_completion, text: "Change the oil", created_at: Time.zone.parse("2026-10-19 12:00"))
+
+        get root_path
+
+        expect(response.parsed_body.css("#upcoming-reminders li").map { it.text.squish })
+          .to eq(["Call the dentist 2:30 PM · in Errands"])
+      end
+
+      it "says when nothing has been marked done" do
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "done")
+
+        get root_path
+
+        expect(response.parsed_body.at_css("#upcoming-reminders").text.strip)
+          .to eq("Nothing marked done in the last 30 days.")
+        expect(response.parsed_body.css("#reminder-filter [aria-pressed=true]").text).to eq("Done")
+      end
+
+      it "searches the reminders still to do" do
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "done")
+        create(:reminder, line: "Call the dentist (@tomorrow 9am)", remind_at: 1.day.from_now)
+
+        get root_path(q: "dentist")
+
+        expect(response.parsed_body.css("#upcoming-reminders li p.font-medium").map(&:text)).to eq(["Call the dentist"])
+      end
+    end
+
     context "when searching" do
       it "lists the reminders whose text or notes match, even ones after today when showing only today" do
-        sign_in create(:user, note_folders: ["Tabitha"], show_today_only: true)
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "today")
         create(:reminder, line: "Call the dentist (@tomorrow 9am)", remind_at: 1.day.from_now)
         create(:reminder, line: "Pick up dry cleaning (@monday)", remind_at: 3.days.from_now, notes: "Ask the dentist")
         create(:reminder, line: "Water the plants (@8pm)", remind_at: 1.hour.from_now)
@@ -142,7 +191,7 @@ RSpec.describe "Reminders" do
       end
 
       it "says when nothing matches" do
-        sign_in create(:user, note_folders: ["Tabitha"], show_today_only: true)
+        sign_in create(:user, note_folders: ["Tabitha"], reminder_filter: "today")
 
         get root_path(q: "dentist")
 

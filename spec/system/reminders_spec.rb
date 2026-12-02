@@ -56,6 +56,22 @@ RSpec.describe "Reminders" do
     expect(reminder.reload.completed_at).to be_nil
   end
 
+  it "lists a reminder marked done under Done" do
+    user = create(:user, note_folders: ["Tabitha"])
+    create(:reminder, note_path: "Tabitha/Errands.md", line: "- [ ] Pick up dry cleaning (@friday)")
+    visit root_path
+    sign_in_as(user)
+
+    click_on "Mark “Pick up dry cleaning” done"
+    expect(page).to have_content("Nothing coming up")
+    click_on "Done"
+
+    within("#upcoming-reminders") do
+      expect(page).to have_content("Today")
+      expect(page).to have_content("Pick up dry cleaning")
+    end
+  end
+
   it "searches as you type, keeps the results as the list refreshes, and shows everything again once closed" do
     user = create(:user, note_folders: ["Tabitha"])
     create(:reminder, note_path: "Tabitha/Errands.md", line: "- [ ] Call the dentist (@friday)")

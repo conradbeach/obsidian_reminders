@@ -114,6 +114,10 @@ to its next occurrence; any other is checked off in its note. Responds
   showed it (it posts back to the delivery's receipt URL). A notification that
   never appeared shows where it was lost: accepted but never received points
   at the push service or the device, received but never shown at the device.
+- Marking a reminder done in the app records a `Reminder::Completion` for the
+  user, with the reminder's text and note, since the reminder itself is deleted
+  once its line is checked off. The Done list shows the last 30 days of them;
+  older ones are deleted daily.
 - Background jobs (Solid Queue) are visible in Mission Control at `/jobs`.
 
 ## Development

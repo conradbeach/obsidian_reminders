@@ -67,8 +67,9 @@ Responds `201 Created` with the reminder, shaped as above, or
 ### `POST /reminders/:id/completion.json`
 
 Marks the reminder done, like its circle in the app: a repeating reminder moves
-to its next occurrence; any other is checked off in its note. Responds
-`204 No Content`, or `404 Not Found` if it isn't one of the user's reminders.
+to its next occurrence; any other is checked off in its note. Either way it's
+listed under the token user's Done. Responds `204 No Content`, or
+`404 Not Found` if it isn't one of the user's reminders.
 
 ## How it works
 

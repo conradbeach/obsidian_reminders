@@ -1,5 +1,5 @@
-# The MCP server that Claude's apps connect to as a custom connector, to add, list, and complete reminders. It's the
-# app's only public route (through Tailscale Funnel; see config/tailscale/serve.json), so it takes nothing but a
+# The MCP server that Claude's apps connect to as a custom connector, to add, list, and complete reminders. Claude
+# calls it from the internet (through Tailscale Funnel; see config/tailscale/serve.json), and it takes nothing but a
 # user's API token: no cookies, no browser session.
 class McpController < ActionController::API
   include ActionController::HttpAuthentication::Token::ControllerMethods

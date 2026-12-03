@@ -13,6 +13,7 @@ Rails.application.routes.draw do
     resource :receipt, only: :create, module: :push_deliveries
     resource :completion, only: :create, module: :push_deliveries
   end
+  match "mcp" => "mcp#serve", via: [:get, :post, :delete]
   mount MissionControl::Jobs::Engine, at: "/jobs"
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

@@ -71,6 +71,20 @@ to its next occurrence; any other is checked off in its note. Either way it's
 listed under the token user's Done. Responds `204 No Content`, or
 `404 Not Found` if it isn't one of the user's reminders.
 
+### MCP: `/mcp` on port 8443
+
+Claude's apps add, list, and complete reminders through a remote MCP server
+(stateless Streamable HTTP) with three tools: `create_reminder` (`text`,
+`time`), `list_reminders`, and `complete_reminder` (`id`). They behave like the
+three routes above, and a time that isn't understood, or a reminder that isn't
+the user's, comes back as a tool error. It takes the same API token.
+
+Claude's connectors call it from Anthropic's cloud, so it's the one route served
+publicly, through Tailscale Funnel on port 8443 (see Deployment). To connect it,
+in Claude open Settings → Connectors → Add custom connector, with URL
+`https://reminders.example.ts.net:8443/mcp` and the request header
+`Authorization: Bearer $TOKEN`.
+
 ## How it works
 
 - **Obsidian Headless** ([`ob`](https://obsidian.md/help/sync/headless)) runs as
@@ -217,13 +231,22 @@ booting Rails.
 ## Deployment
 
 The app deploys with [Kamal](https://kamal-deploy.org) to the home server, which
-is only reachable over Tailscale:
+is only reachable over Tailscale, except for the MCP server:
 
 - The `tailscale` accessory is a Tailscale node of its own (named after the
   first part of `deploy.host`) that provides HTTPS with a `*.ts.net`
   certificate and forwards to kamal-proxy. HTTPS is required for installing the
   PWA and for push notifications, and a separate name keeps the app's cookies
   and service worker apart from other apps on the server.
+- The accessory's serve config (`config/tailscale/serve.json`) serves the
+  whole app on 443, to the tailnet only, and just `/mcp` on 8443, through
+  Tailscale Funnel to the internet. Funnel needs the `funnel` node attribute
+  for the `reminders` machine in the tailnet policy file. Tailscale passes on
+  whatever Host the client sends, and kamal-proxy routes by it, so `/mcp` on
+  any app sharing kamal-proxy is public too; keep other apps off that path.
+  Tailscale reads the
+  config when the accessory boots, so after changing it run
+  `bin/kamal accessory reboot tailscale`.
 - kamal-proxy listens on `127.0.0.1:8380` and routes by host name. It's shared
   by every Kamal app on the server; keep their proxy settings in sync.
 - Kamal runs a local registry and tunnels it over SSH, so no Docker Hub account

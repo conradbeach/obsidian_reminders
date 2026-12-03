@@ -71,7 +71,7 @@ to its next occurrence; any other is checked off in its note. Either way it's
 listed under the token user's Done. Responds `204 No Content`, or
 `404 Not Found` if it isn't one of the user's reminders.
 
-### MCP: `/mcp` on port 8443
+### MCP: `/mcp`
 
 Claude's apps add, list, and complete reminders through a remote MCP server
 (stateless Streamable HTTP) with three tools: `create_reminder` (`text`,
@@ -79,10 +79,10 @@ Claude's apps add, list, and complete reminders through a remote MCP server
 three routes above, and a time that isn't understood, or a reminder that isn't
 the user's, comes back as a tool error. It takes the same API token.
 
-Claude's connectors call it from Anthropic's cloud, so it's the one route served
-publicly, through Tailscale Funnel on port 8443 (see Deployment). To connect it,
-in Claude open Settings → Connectors → Add custom connector, with URL
-`https://reminders.example.ts.net:8443/mcp` and the request header
+Claude's connectors call it from Anthropic's cloud, which is why the app is
+public (see Deployment); they only connect on port 443. To connect it, in
+Claude open Settings → Connectors → Add custom connector, with URL
+`https://reminders.example.ts.net/mcp` and the request header
 `Authorization: Bearer $TOKEN`.
 
 ## How it works
@@ -231,21 +231,23 @@ booting Rails.
 ## Deployment
 
 The app deploys with [Kamal](https://kamal-deploy.org) to the home server, which
-is only reachable over Tailscale, except for the MCP server:
+is only reachable over Tailscale. The app itself is public, through Tailscale Funnel:
 
 - The `tailscale` accessory is a Tailscale node of its own (named after the
   first part of `deploy.host`) that provides HTTPS with a `*.ts.net`
   certificate and forwards to kamal-proxy. HTTPS is required for installing the
   PWA and for push notifications, and a separate name keeps the app's cookies
   and service worker apart from other apps on the server.
-- The accessory's serve config (`config/tailscale/serve.json`) serves the
-  whole app on 443, to the tailnet only, and just `/mcp` on 8443, through
-  Tailscale Funnel to the internet. Funnel needs the `funnel` node attribute
-  for the `reminders` machine in the tailnet policy file. Tailscale passes on
-  whatever Host the client sends, and kamal-proxy routes by it, so `/mcp` on
-  any app sharing kamal-proxy is public too; keep other apps off that path.
-  Tailscale reads the
-  config when the accessory boots, so after changing it run
+- The accessory's serve config (`config/tailscale/serve.json`) also serves the
+  app to the internet through Tailscale Funnel, so Claude's connectors can
+  reach the MCP server. (Funnel can't be limited to `/mcp`: Claude connects
+  only on port 443, and the tailnet and Funnel share a port's handlers.)
+  Everything but sign-in, the PWA files, and `/up` needs a session or a token,
+  so keep it that way. Funnel needs the `funnel` node attribute for the
+  `reminders` machine in the tailnet policy file. Tailscale passes on whatever
+  Host the client sends, and kamal-proxy routes by it, so every app sharing
+  kamal-proxy is public through this node too. Tailscale reads the config when
+  the accessory boots, so after changing it run
   `bin/kamal accessory reboot tailscale`.
 - kamal-proxy listens on `127.0.0.1:8380` and routes by host name. It's shared
   by every Kamal app on the server; keep their proxy settings in sync.

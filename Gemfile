@@ -69,3 +69,5 @@ group :test do
   gem "capybara"
   gem "capybara-playwright-driver"
 end
+
+gem "mcp", "~> 1.12"

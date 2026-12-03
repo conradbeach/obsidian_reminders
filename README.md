@@ -241,7 +241,10 @@ is only reachable over Tailscale, except for the MCP server:
 - The accessory's serve config (`config/tailscale/serve.json`) serves the
   whole app on 443, to the tailnet only, and just `/mcp` on 8443, through
   Tailscale Funnel to the internet. Funnel needs the `funnel` node attribute
-  for the `reminders` machine in the tailnet policy file. Tailscale reads the
+  for the `reminders` machine in the tailnet policy file. Tailscale passes on
+  whatever Host the client sends, and kamal-proxy routes by it, so `/mcp` on
+  any app sharing kamal-proxy is public too; keep other apps off that path.
+  Tailscale reads the
   config when the accessory boots, so after changing it run
   `bin/kamal accessory reboot tailscale`.
 - kamal-proxy listens on `127.0.0.1:8380` and routes by host name. It's shared

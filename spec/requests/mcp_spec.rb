@@ -10,31 +10,63 @@ RSpec.describe "MCP" do
   def call_tool(name, arguments = {}, token:)
     post_mcp({ method: "tools/call", params: { name:, arguments: } }, token:,
       headers: { "MCP-Protocol-Version" => "2025-06-18" })
-    response.parsed_body.fetch("result")
+    response.parsed_body["result"]
   end
 
   describe "authentication" do
-    it "refuses a request without a token" do
-      post "/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }.to_json,
-        headers: { "Content-Type" => "application/json" }
+    context "without a token" do
+      it "is refused" do
+        post "/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }.to_json,
+          headers: { "Content-Type" => "application/json" }
 
-      expect(response).to have_http_status(:unauthorized)
+        expect(response).to have_http_status(:unauthorized)
+      end
     end
 
-    it "refuses a wrong token" do
-      create(:user)
+    context "with a wrong token" do
+      it "is refused" do
+        create(:user)
 
-      post_mcp({ method: "tools/list" }, token: "wrong")
+        post_mcp({ method: "tools/list" }, token: "wrong")
 
-      expect(response).to have_http_status(:unauthorized)
+        expect(response).to have_http_status(:unauthorized)
+      end
     end
 
-    it "refuses an empty token" do
-      create(:user)
+    context "with an empty token" do
+      it "is refused" do
+        create(:user)
 
-      post_mcp({ method: "tools/list" }, token: "")
+        post_mcp({ method: "tools/list" }, token: "")
 
-      expect(response).to have_http_status(:unauthorized)
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "GET /mcp" do
+    it "is answered by the MCP server as not allowed, since it opens no event stream" do
+      user = create(:user)
+
+      get "/mcp", headers: { "Authorization" => "Bearer #{user.api_token}", "Accept" => "text/event-stream" }
+
+      expect(response).to have_http_status(:method_not_allowed)
+      expect(response.parsed_body.dig("error", "message")).to eq("Method not allowed")
+    end
+  end
+
+  describe "a tool that raises" do
+    it "reports the exception and answers with a generic error" do
+      user = create(:user, note_folders: ["Tabitha"])
+      reminder = create(:reminder, note_path: "Tabitha/Errands.md")
+      error = RuntimeError.new("Vault unreadable")
+      allow_any_instance_of(Reminder).to receive(:complete).and_raise(error) # rubocop:disable RSpec/AnyInstance
+      allow(Rails.error).to receive(:report)
+
+      call_tool("complete_reminder", { id: reminder.id }, token: user.api_token)
+
+      expect(Rails.error).to have_received(:report).with(error, context: anything)
+      expect(response.parsed_body.dig("error", "message")).to include("Internal error")
     end
   end
 

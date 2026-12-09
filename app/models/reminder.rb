@@ -84,6 +84,24 @@ class Reminder < ApplicationRecord
     @recurrence ||= Directive.new(directive, starts_on:).recurrence
   end
 
+  # Replaces its directive in its note, and its time with the new directive's, read relative to now. Other reminders on
+  # the line keep their directives and take on the line as it now reads, so the next scan still recognizes them.
+  # Returns false, changing nothing, unless its line is in its note unchanged since the last scan.
+  def reschedule_in_vault(new_directive)
+    new_line = Vault.synced.reschedule(note_path:, line:, directive:, new_directive:) or return false
+
+    transaction do
+      others_on_line.find_each { it.update!(line: new_line) }
+      assign_attributes(line: new_line, directive: new_directive, notified_at: nil)
+      schedule
+      save!
+    end
+  end
+
+  def others_on_line
+    self.class.where(note_path:, line:).where.not(id:)
+  end
+
   def check_off_in_vault
     Vault.synced.check_off(note_path:, line:)
   end

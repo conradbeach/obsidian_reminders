@@ -173,4 +173,57 @@ RSpec.describe "Reminders" do
       Rails.configuration.x.vault_path = original_path
     end
   end
+
+  it "reschedules a reminder swiped to the left, showing an error until its new time is understood" do
+    # Monday evening.
+    travel_to Time.zone.parse("2026-10-19 18:00")
+    user = create(:user, note_folders: ["Tabitha"])
+    original_path = Rails.configuration.x.vault_path
+
+    Dir.mktmpdir do |dir|
+      Rails.configuration.x.vault_path = dir
+      Pathname(dir).join("Tabitha").mkpath
+      Pathname(dir).join("Tabitha/Errands.md").write("- [ ] Pick up dry cleaning (@tomorrow 9am)\n")
+      reminder = create(:reminder, note_path: "Tabitha/Errands.md", line: "- [ ] Pick up dry cleaning (@tomorrow 9am)")
+      visit root_path
+      sign_in_as(user)
+      expect(page).to have_no_field("When", with: "tomorrow 9am")
+
+      swipe_left(find("#upcoming-reminders li", text: "Pick up dry cleaning"))
+      expect(page).to have_field("When", with: "tomorrow 9am", focused: true)
+      expect(page).to have_css("[data-reschedule-target=track]") { |track|
+        track.evaluate_script("this.scrollLeft").zero?
+      }
+      fill_in "When", with: "someday"
+      click_on "Save"
+      expect(page).to have_content("Needs a clearer time. Couldn't understand “someday”.")
+
+      fill_in "When", with: "thursday 3pm"
+      click_on "Save"
+
+      within("#upcoming-reminders") do
+        expect(page).to have_content("Thursday")
+        expect(page).to have_content("3:00 PM")
+      end
+      expect(page).to have_no_field("When", with: "thursday 3pm")
+      expect(page).to have_no_content("Couldn't understand")
+      expect(reminder.reload.directive).to eq("thursday 3pm")
+    ensure
+      Rails.configuration.x.vault_path = original_path
+    end
+  end
+
+  it "doesn't open the When field of a repeating reminder marked done" do
+    user = create(:user, note_folders: ["Tabitha"])
+    create(:reminder, note_path: "Tabitha/Health.md", line: "- [ ] Floss (@every day 9pm)", directive: "every day 9pm",
+      starts_on: Date.current)
+    visit root_path
+    sign_in_as(user)
+
+    click_on "Mark “Floss” done"
+
+    within("#completion-undo") { expect(page).to have_content("Done: Floss") }
+    expect(page).to have_css("#upcoming-reminders", text: "Floss")
+    expect(page).to have_no_field("When")
+  end
 end

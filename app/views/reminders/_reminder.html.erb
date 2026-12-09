@@ -1,23 +1,52 @@
-<li class="flex items-start gap-3 py-3">
-  <%= button_to reminder_completion_path(reminder), form_class: "shrink-0", aria: { label: "Mark “#{reminder.text}” done" },
-        form: { data: { action: "completion#complete", completion_text_param: reminder.text } },
-        class: "group mt-0.5 size-6 shrink-0 cursor-pointer rounded-full border-2 border-violet-300 dark:border-violet-500 hover:border-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950 transition-colors data-done:border-violet-600! data-done:bg-violet-600!" do %>
-    <svg class="hidden size-full text-white group-data-done:block" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-      stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 10.5l3 3 6-7"/></svg>
-  <% end %>
-  <% if reminder.notes %>
-    <details id="<%= dom_id(reminder, :notes) %>" class="group min-w-0 flex-1" data-morph-preserve="open">
-      <summary class="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
+<li class="group/row -mx-2 rounded-lg px-2 has-[>form:not([hidden])]:bg-violet-100 dark:has-[>form:not([hidden])]:bg-violet-950/60"
+  data-controller="reschedule">
+  <div class="grid grid-cols-[100%_100%] snap-x snap-mandatory overflow-x-auto overflow-y-clip overscroll-x-none [scrollbar-width:none]"
+    data-reschedule-target="track"
+    data-action="touchend->reschedule#focus scroll->reschedule#scrolled scrollend->reschedule#settled">
+    <div class="flex snap-start items-start gap-3 py-3" data-reschedule-target="content">
+      <%= button_to reminder_completion_path(reminder), form_class: "shrink-0", aria: { label: "Mark “#{reminder.text}” done" },
+            form: { data: { action: "completion#complete", completion_text_param: reminder.text } },
+            class: "group mt-0.5 size-6 shrink-0 cursor-pointer rounded-full border-2 border-violet-300 dark:border-violet-500 hover:border-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950 transition-colors data-done:border-violet-600! data-done:bg-violet-600!" do %>
+        <svg class="hidden size-full text-white group-data-done:block" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 10.5l3 3 6-7"/></svg>
+      <% end %>
+      <% if reminder.notes %>
+        <details id="<%= dom_id(reminder, :notes) %>" class="group min-w-0 flex-1" data-morph-preserve="open">
+          <summary class="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
+            <%= render "reminders/summary", reminder:, overdue: local_assigns[:overdue] %>
+            <svg class="mt-0.5 size-5 shrink-0 text-gray-400 group-open:text-violet-600 dark:group-open:text-violet-300"
+              viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" role="img" aria-label="Notes">
+              <path d="M5 3h7l3 3v11H5zM8 9h4M8 12h4M8 15h2"/>
+            </svg>
+          </summary>
+          <p class="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-gray-800/60 dark:text-gray-300"><%= reminder.notes %></p>
+        </details>
+      <% else %>
         <%= render "reminders/summary", reminder:, overdue: local_assigns[:overdue] %>
-        <svg class="mt-0.5 size-5 shrink-0 text-gray-400 group-open:text-violet-600 dark:group-open:text-violet-300"
-          viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-          stroke-linejoin="round" role="img" aria-label="Notes">
-          <path d="M5 3h7l3 3v11H5zM8 9h4M8 12h4M8 15h2"/>
-        </svg>
-      </summary>
-      <p class="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-gray-800/60 dark:text-gray-300"><%= reminder.notes %></p>
-    </details>
-  <% else %>
-    <%= render "reminders/summary", reminder:, overdue: local_assigns[:overdue] %>
+      <% end %>
+    </div>
+    <div class="flex snap-start items-center rounded-lg bg-violet-600 pl-4 text-white" aria-hidden="true">
+      <svg class="size-6 transition-transform group-data-armed/row:scale-125" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></svg>
+    </div>
+  </div>
+
+  <%= form_with url: reminder_schedule_path(reminder), method: :patch, id: dom_id(reminder, :schedule), html: { hidden: true },
+        class: "pb-3", data: { reschedule_target: "form", morph_preserve: "hidden",
+                               action: "turbo:submit-end->reschedule#submitted keydown.esc->reschedule#close" } do |form| %>
+    <div id="<%= dom_id(reminder, :schedule_errors) %>" class="mb-2 text-sm font-medium text-red-700 empty:hidden dark:text-red-300"
+      data-reschedule-target="errors"></div>
+    <div class="flex items-center gap-2">
+      <svg class="size-5 shrink-0 text-violet-700 dark:text-violet-300" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/>
+      </svg>
+      <%= form.label :time, "When", for: dom_id(reminder, :time), class: "sr-only" %>
+      <%= form.text_field :time, id: dom_id(reminder, :time), value: reminder.directive, autocomplete: "off",
+            class: "input", data: { reschedule_target: "input" } %>
+      <%= form.submit "Save", class: "btn-primary" %>
+      <button type="button" class="btn-secondary" data-action="reschedule#close">Cancel</button>
+    </div>
   <% end %>
 </li>

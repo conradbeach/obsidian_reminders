@@ -93,10 +93,12 @@ Claude open Settings → Connectors → Add custom connector, with URL
   can silently stop receiving changes. Its sync state lives in the vault volume
   (`/vault/.ob-state`), so the two can't be lost separately: state outliving a
   wiped vault would look like every note being deleted.
-- The app changes notes in three ways: it adds reminders made in the app to
+- The app changes notes in four ways: it adds reminders made in the app to
   the user's note (`Vault#append`), checks off a reminder's line
-  (`CheckOffReminderJob`, `Vault#check_off`), and ends a new reminder's line
-  with an Obsidian block ID (`IdentifyReminderJob`, `Vault#identify`). It edits
+  (`CheckOffReminderJob`, `Vault#check_off`), replaces a reminder's directive
+  when it's swiped left and given a new time (`Reminder::Rescheduling`,
+  `Vault#reschedule`), and ends a new reminder's line with an Obsidian block
+  ID (`IdentifyReminderJob`, `Vault#identify`). It edits
   only a line unchanged since the last scan, replaces the note in one step,
   and holds a lock (`/vault/.reminders.lock`) so two of its own edits never
   touch a note at once. If the lock is busy it retries. Sync doesn't take the

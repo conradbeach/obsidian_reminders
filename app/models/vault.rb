@@ -47,6 +47,12 @@ class Vault
     synchronize { Note.new(@path.join(note_path)).identify(line, block_id) }
   end
 
+  # Replaces the reminder's directive in its line with a new one. Returns the line as it now reads, or nil, changing
+  # nothing, unless the note has exactly one such line with the directive in it once.
+  def reschedule(note_path:, line:, directive:, new_directive:)
+    synchronize { Note.new(@path.join(note_path)).reschedule(line, directive, new_directive) }
+  end
+
   # Adds the line to the end of the note, creating the note if need be.
   def append(note_path:, line:)
     synchronize { Note.new(@path.join(note_path)).append(line) }

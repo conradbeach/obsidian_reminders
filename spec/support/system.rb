@@ -6,6 +6,8 @@ RSpec.configure do |config|
     driven_by :playwright, options: {
       browser_type: :chromium,
       headless: true,
+      # Like the phones the app is used on, so swipes can be tested with touch.
+      hasTouch: true,
       playwright_cli_executable_path: Rails.root.join("node_modules/.bin/playwright").to_s,
     }
   end

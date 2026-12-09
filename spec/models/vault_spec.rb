@@ -184,6 +184,52 @@ RSpec.describe Vault do
     end
   end
 
+  describe "#reschedule" do
+    def reschedule(line, directive)
+      described_class.new(vault_path).reschedule(note_path: "Errands.md", line:, directive:,
+        new_directive: "monday 3pm")
+    end
+
+    context "when the line has the directive" do
+      it "replaces it, keeping the rest of the line, its indentation, and its line ending, and returns the new line" do
+        write_note("Errands.md",
+          "# Errands\r\n  - [ ] Call the dentist (@ friday ) about the crown ^K3P9\r\nReturn books (@friday)")
+
+        expect(reschedule("- [ ] Call the dentist (@ friday ) about the crown ^K3P9", "friday"))
+          .to eq("- [ ] Call the dentist (@monday 3pm) about the crown ^K3P9")
+        expect(vault_path.join("Errands.md").read)
+          .to eq("# Errands\r\n  - [ ] Call the dentist (@monday 3pm) about the crown ^K3P9\r\nReturn books (@friday)")
+      end
+    end
+
+    context "when the line has other directives" do
+      it "replaces only the reminder's" do
+        write_note("Errands.md", "Renew passport (@Nov 1) (@Dec 1)\n")
+
+        expect(reschedule("Renew passport (@Nov 1) (@Dec 1)", "Dec 1")).to eq("Renew passport (@Nov 1) (@monday 3pm)")
+        expect(vault_path.join("Errands.md").read).to eq("Renew passport (@Nov 1) (@monday 3pm)\n")
+      end
+    end
+
+    context "when the line has changed" do
+      it "changes nothing and returns nil" do
+        write_note("Errands.md", "Call the dentist (@saturday)\n")
+
+        expect(reschedule("Call the dentist (@friday)", "friday")).to be_nil
+        expect(vault_path.join("Errands.md").read).to eq("Call the dentist (@saturday)\n")
+      end
+    end
+
+    context "when the line has the directive twice" do
+      it "changes nothing and returns nil, since it can't tell which is the reminder's" do
+        write_note("Errands.md", "Call the dentist (@friday) (@friday)\n")
+
+        expect(reschedule("Call the dentist (@friday) (@friday)", "friday")).to be_nil
+        expect(vault_path.join("Errands.md").read).to eq("Call the dentist (@friday) (@friday)\n")
+      end
+    end
+  end
+
   describe "#check_off" do
     def check_off(line)
       described_class.new(vault_path).check_off(note_path: "Errands.md", line:)

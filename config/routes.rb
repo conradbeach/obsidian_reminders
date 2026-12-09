@@ -3,6 +3,7 @@ Rails.application.routes.draw do
   resource :push_subscription, only: [:create, :destroy]
   resources :reminders, only: [:index, :create] do
     resource :completion, only: [:create, :destroy], module: :reminders
+    resource :schedule, only: :update, module: :reminders
   end
   resource :settings, only: [:show, :update]
   resource :guide, only: :show

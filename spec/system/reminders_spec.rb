@@ -189,11 +189,11 @@ RSpec.describe "Reminders" do
       sign_in_as(user)
       expect(page).to have_no_field("When", with: "tomorrow 9am")
 
-      page.execute_script(<<~JS)
-        const track = document.querySelector("#upcoming-reminders [data-reschedule-target=track]")
-        track.scrollTo({ left: track.scrollWidth })
-      JS
+      swipe_left("Pick up dry cleaning")
       expect(page).to have_field("When", with: "tomorrow 9am", focused: true)
+      expect(page).to have_css("[data-reschedule-target=track]") { |track|
+        track.evaluate_script("this.scrollLeft").zero?
+      }
       fill_in "When", with: "someday"
       click_on "Save"
       expect(page).to have_content("Needs a clearer time. Couldn't understand “someday”.")
@@ -210,6 +210,41 @@ RSpec.describe "Reminders" do
       expect(reminder.reload.directive).to eq("thursday 3pm")
     ensure
       Rails.configuration.x.vault_path = original_path
+    end
+  end
+
+  it "doesn't open the When field of a repeating reminder marked done" do
+    user = create(:user, note_folders: ["Tabitha"])
+    create(:reminder, note_path: "Tabitha/Health.md", line: "- [ ] Floss (@every day 9pm)", directive: "every day 9pm",
+      starts_on: Date.current)
+    visit root_path
+    sign_in_as(user)
+
+    click_on "Mark “Floss” done"
+
+    within("#completion-undo") { expect(page).to have_content("Done: Floss") }
+    expect(page).to have_css("#upcoming-reminders", text: "Floss")
+    expect(page).to have_no_field("When")
+  end
+
+  # A finger dragging the reminder's row most of the way to the left and letting go.
+  def swipe_left(text)
+    row = find("#upcoming-reminders li", text:)
+    page.driver.with_playwright_page do |playwright_page|
+      box = row.native.bounding_box
+      x = box["x"] + (box["width"] * 0.9)
+      y = box["y"] + 20
+      session = playwright_page.context.new_cdp_session(playwright_page)
+      touch = lambda { |type, *points|
+        session.send_message("Input.dispatchTouchEvent", params: { type:, touchPoints: points })
+      }
+
+      touch.call("touchStart", { x:, y: })
+      12.times do |step|
+        touch.call("touchMove", { x: x - ((step + 1) * box["width"] * 0.06), y: })
+        sleep 0.016
+      end
+      touch.call("touchEnd")
     end
   end
 end

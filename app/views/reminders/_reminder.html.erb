@@ -1,7 +1,8 @@
 <li class="group/row -mx-2 rounded-lg px-2 has-[>form:not([hidden])]:bg-violet-100 dark:has-[>form:not([hidden])]:bg-violet-950/60"
   data-controller="reschedule">
   <div class="grid grid-cols-[100%_100%] snap-x snap-mandatory overflow-x-auto overflow-y-clip overscroll-x-none [scrollbar-width:none]"
-    data-reschedule-target="track" data-action="touchend->reschedule#focus">
+    data-reschedule-target="track"
+    data-action="touchend->reschedule#focus scroll->reschedule#scrolled scrollend->reschedule#settled">
     <div class="flex snap-start items-start gap-3 py-3" data-reschedule-target="content">
       <%= button_to reminder_completion_path(reminder), form_class: "shrink-0", aria: { label: "Mark “#{reminder.text}” done" },
             form: { data: { action: "completion#complete", completion_text_param: reminder.text } },

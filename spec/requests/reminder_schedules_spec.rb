@@ -44,6 +44,21 @@ RSpec.describe "Reminder schedules" do
       expect(Reminder.sole).to have_attributes(id: reminder.id, remind_at: Time.zone.parse("2026-10-20 08:00"))
     end
 
+    context "when given the time it already has" do
+      it "reads it again from now" do
+        # Monday evening, for a reminder written last Thursday.
+        travel_to Time.zone.parse("2026-10-19 18:00")
+        sign_in create(:user, note_folders: ["Tabitha"])
+        note.write("Call the dentist (@tomorrow 9am)\n")
+        reminder = create(:reminder, note_path: "Tabitha/Errands.md", line: "Call the dentist (@tomorrow 9am)",
+          directive: "tomorrow 9am", remind_at: Time.zone.parse("2026-10-16 09:00"))
+
+        patch reminder_schedule_path(reminder), params: { time: "tomorrow 9am" }
+
+        expect(reminder.reload.remind_at).to eq(Time.zone.parse("2026-10-20 09:00"))
+      end
+    end
+
     context "when the reminder repeats" do
       it "starts the new repeat from its first occurrence" do
         # Monday evening.

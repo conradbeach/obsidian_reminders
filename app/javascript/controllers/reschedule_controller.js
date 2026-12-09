@@ -1,14 +1,15 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Swiping a reminder left reveals a clock, and swiping far enough opens its When field to give it a new time. The
-// swipe is the row scrolling sideways onto a second, violet column, which scrolls back once the swipe settles.
+// swipe is the row scrolling sideways onto a second, violet column. Opening needs a swipe past halfway, so the row
+// always comes to rest on the clock, and then fades back into place rather than scrolling back.
 export default class extends Controller {
   static targets = ["track", "content", "form", "input", "errors"]
 
   connect() {
     this.observer = new IntersectionObserver(([entry]) => this.#swiped(entry.intersectionRatio), {
       root: this.trackTarget,
-      threshold: [0.6, 0.9]
+      threshold: [0.5, 0.9]
     })
     this.observer.observe(this.contentTarget)
   }
@@ -23,18 +24,23 @@ export default class extends Controller {
     if (!this.formTarget.hidden) this.inputTarget.focus()
   }
 
-  // Waits for scrolling to stop, since scrolling back while a finger is still down doesn't stick. Safari only
+  // Waits for scrolling to stop, since moving the row back while a finger is still down doesn't stick. Safari only
   // recently gained scrollend, so a pause in scroll events counts too.
   scrolled() {
     clearTimeout(this.settleTimer)
     this.settleTimer = setTimeout(() => this.settled(), 150)
   }
 
-  settled() {
+  async settled() {
     clearTimeout(this.settleTimer)
-    if (!this.formTarget.hidden && this.trackTarget.scrollLeft > 0) {
-      this.trackTarget.scrollTo({ left: 0, behavior: "smooth" })
-    }
+    if (this.formTarget.hidden || this.trackTarget.scrollLeft === 0 || this.returning) return
+
+    this.returning = true
+    const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (motion) await this.trackTarget.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-in" }).finished
+    this.trackTarget.scrollTo({ left: 0, behavior: "instant" })
+    if (motion) this.trackTarget.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" })
+    this.returning = false
   }
 
   close() {
@@ -51,7 +57,7 @@ export default class extends Controller {
   #swiped(ratio) {
     const swiping = this.trackTarget.scrollLeft > 0
     this.element.toggleAttribute("data-armed", swiping && ratio < 0.9)
-    if (!swiping || ratio >= 0.6 || !this.formTarget.hidden) return
+    if (!swiping || ratio >= 0.5 || !this.formTarget.hidden) return
 
     this.formTarget.hidden = false
     this.inputTarget.focus()

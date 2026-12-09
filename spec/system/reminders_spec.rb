@@ -189,11 +189,19 @@ RSpec.describe "Reminders" do
       sign_in_as(user)
       expect(page).to have_no_field("When", with: "tomorrow 9am")
 
+      page.execute_script(<<~JS)
+        const track = document.querySelector("[data-reschedule-target=track]")
+        window.scrolledTo = []
+        track.addEventListener("scroll", () => scrolledTo.push(track.scrollLeft))
+      JS
       swipe_left(find("#upcoming-reminders li", text: "Pick up dry cleaning"))
       expect(page).to have_field("When", with: "tomorrow 9am", focused: true)
       expect(page).to have_css("[data-reschedule-target=track]") { |track|
         track.evaluate_script("this.scrollLeft").zero?
       }
+      # It rests on the clock, then jumps back while faded out rather than scrolling back.
+      scrolled_to = page.evaluate_script("scrolledTo")
+      expect(scrolled_to.drop(scrolled_to.index(scrolled_to.max)).uniq).to eq([scrolled_to.max, 0])
       fill_in "When", with: "someday"
       click_on "Save"
       expect(page).to have_content("Needs a clearer time. Couldn't understand “someday”.")

@@ -15,6 +15,8 @@ html {
   }
 
   .input {
-    @apply block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-violet-600 dark:border-gray-700 dark:bg-gray-950;
+    @apply block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-violet-600 dark:border-gray-700 dark:bg-gray-950
+      caret-violet-600 selection:bg-violet-200 selection:text-violet-950
+      dark:caret-violet-400 dark:selection:bg-violet-600 dark:selection:text-white;
   }
 }
